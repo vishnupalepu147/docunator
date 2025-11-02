@@ -1,0 +1,382 @@
+import { Button, VerticalBox, HorizontalBox, ListView, LineEdit, ScrollView, TabWidget } from "std-widgets.slint";
+
+// File tree item
+export struct FileItem {
+    name: string,
+    path: string,
+    is-directory: bool,
+    is-readme: bool,
+    depth: int,
+    is-expanded: bool,
+}
+
+// Search result item
+export struct SearchResultItem {
+    file-name: string,
+    line-number: int,
+    line-content: string,
+    file-path: string,
+}
+
+// Tab item
+export struct TabItem {
+    title: string,
+    path: string,
+    is-pinned: bool,
+}
+
+export component MainWindow inherits Window {
+    title: "Docunator - Markdown Documentation Reader";
+    // Default to 80% width and 90% height of typical 1920x1080 screen
+    // Using preferred-width/height allows the window to be resizable
+    preferred-width: 1536px;  // 80% of 1920
+    preferred-height: 972px;  // 90% of 1080
+    min-width: 800px;
+    min-height: 600px;
+    
+    // Properties
+    in-out property <string> current-content: "";
+    in-out property <bool> is-editing: false;
+    in-out property <string> edit-content: "";
+    in-out property <string> search-query: "";
+    in-out property <[FileItem]> file-tree: [];
+    in-out property <[SearchResultItem]> search-results: [];
+    in-out property <[TabItem]> open-tabs: [];
+    in-out property <int> current-tab-index: 0;
+    in-out property <string> current-file-path: "";
+    
+    // Callbacks
+    callback open-folder();
+    callback file-selected(string /* path */);
+    callback directory-toggled(int /* index */);
+    callback create-file(string /* parent-path */);
+    callback delete-file(string /* path */);
+    callback rename-file(string /* old-path */, string /* new-name */);
+    callback search-triggered(string /* query */);
+    callback search-result-clicked(string /* path */, int /* line */);
+    callback tab-closed(int /* index */);
+    callback tab-selected(int /* index */);
+    callback edit-mode-entered(float /* x */, float /* y */);
+    callback edit-mode-save();
+    callback edit-mode-cancel();
+    
+    HorizontalBox {
+        // Left sidebar - File tree
+        sidebar := Rectangle {
+            width: 300px;
+            background: #2b2b2b;
+            
+            VerticalBox {
+                padding: 10px;
+                spacing: 10px;
+                
+                // Header with open folder button
+                HorizontalBox {
+                    spacing: 5px;
+                    
+                    Text {
+                        text: "Files";
+                        color: #ffffff;
+                        font-size: 16px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    
+                    Button {
+                        text: "Open Project";
+                        clicked => {
+                            root.open-folder();
+                        }
+                    }
+                }
+                
+                // Search box
+                LineEdit {
+                    placeholder-text: "Search files...";
+                    text <=> root.search-query;
+                    edited => {
+                        root.search-triggered(self.text);
+                    }
+                }
+                
+                // File tree list
+                ScrollView {
+                    vertical-stretch: 1;
+                    
+                    VerticalBox {
+                        spacing: 2px;
+                        
+                        for item[index] in root.file-tree: Rectangle {
+                            height: 28px;
+                            background: item.path == root.current-file-path ? #3a5a7a : (touch-area.has-hover ? #3a3a3a : transparent);
+                            border-radius: 4px;
+                            
+                            touch-area := TouchArea {
+                                clicked => {
+                                    if item.is-directory {
+                                        root.directory-toggled(index);
+                                    } else {
+                                        root.file-selected(item.path);
+                                    }
+                                }
+                                
+                                mouse-cursor: pointer;
+                            }
+                            
+                            HorizontalLayout {
+                                padding-left: 5px + ((item.depth - 1) * 16px);  // Indent based on depth (depth 1 = root = 0 indent)
+                                padding-top: 4px;
+                                padding-bottom: 4px;
+                                padding-right: 5px;
+                                spacing: 5px;
+                                alignment: start;  // Left align all content
+                                
+                                // Expand/collapse indicator for directories
+                                if item.is-directory: Text {
+                                    text: item.is-expanded ? "▼" : "▶";
+                                    font-size: 10px;
+                                    color: #888888;
+                                    width: 12px;
+                                    vertical-alignment: center;
+                                }
+                                
+                                // Icon
+                                Text {
+                                    text: item.is-directory ? "📁" : "📄";
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                }
+                                
+                                // Name
+                                Text {
+                                    text: item.name;
+                                    color: item.path == root.current-file-path ? #4fc3f7 : (item.is-directory ? #aaaaaa : #ffffff);
+                                    font-weight: item.path == root.current-file-path ? 700 : 400;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                    horizontal-alignment: left;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;  // Take up remaining space
+                                }
+                            }
+                        }
+                    }
+                }
+                
+                // Create new file button
+                Button {
+                    text: "+ New File";
+                    clicked => {
+                        root.create-file("");
+                    }
+                }
+            }
+        }
+        
+        // Main content area
+        VerticalBox {
+            horizontal-stretch: 1;
+            
+            // Tab bar
+            tab-bar := Rectangle {
+                height: 40px;
+                background: #1e1e1e;
+                
+                ScrollView {
+                    height: 100%;
+                    viewport-width: root.open-tabs.length * 152px;
+                    
+                    HorizontalBox {
+                        padding: 5px;
+                        spacing: 2px;
+                        
+                        for tab[index] in root.open-tabs: Rectangle {
+                            width: 150px;
+                            height: 30px;
+                            background: index == root.current-tab-index ? #3a5a7a : #252525;
+                            border-radius: 4px;
+                            
+                            // TouchArea covering the entire tab for selection
+                            tab-touch := TouchArea {
+                                width: 100%;
+                                height: 100%;
+                                clicked => {
+                                    root.tab-selected(index);
+                                }
+                                mouse-cursor: pointer;
+                            }
+                            
+                            HorizontalBox {
+                                padding: 5px;
+                                spacing: 5px;
+                                
+                                Text {
+                                    text: tab.is-pinned ? "📌 " : "";
+                                    font-size: 12px;
+                                }
+                                
+                                Text {
+                                    text: tab.title;
+                                    color: #ffffff;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                }
+                                
+                                if !tab.is-pinned: Rectangle {
+                                    width: 20px;
+                                    height: 20px;
+                                    
+                                    close-touch := TouchArea {
+                                        width: 100%;
+                                        height: 100%;
+                                        clicked => {
+                                            root.tab-closed(index);
+                                        }
+                                        mouse-cursor: pointer;
+                                    }
+                                    
+                                    Text {
+                                        text: "×";
+                                        color: close-touch.has-hover ? #ff6b6b : #888888;
+                                        font-size: 16px;
+                                        font-weight: 700;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Content area
+            if root.is-editing: Rectangle {
+                background: #1e1e1e;
+                horizontal-stretch: 1;
+                vertical-stretch: 1;
+                
+                VerticalBox {
+                    padding: 20px;
+                    
+                    Text {
+                        text: "Edit Mode - Press ESC to save, Ctrl+ESC to cancel";
+                        color: #4fc3f7;
+                        font-size: 12px;
+                    }
+                    
+                    ScrollView {
+                        vertical-stretch: 1;
+                        
+                        TextInput {
+                            text <=> root.edit-content;
+                            font-family: "Consolas, Monaco, monospace";
+                            font-size: 14px;
+                            color: #ffffff;
+                            horizontal-stretch: 1;
+                            vertical-stretch: 1;
+                        }
+                    }
+                }
+            }
+            
+            if !root.is-editing: VerticalLayout {
+                horizontal-stretch: 1;
+                vertical-stretch: 1;
+                padding: 20px;
+                
+                Rectangle {
+                    background: #ffffff;
+                    horizontal-stretch: 1;
+                    vertical-stretch: 1;
+                    
+                    content-touch := TouchArea {
+                        double-clicked => {
+                            root.edit-mode-entered(self.mouse-x / 1px, self.mouse-y / 1px);
+                        }
+                    }
+                    
+                    ScrollView {
+                        VerticalBox {
+                            padding-left: 20px;
+                            padding-top: 20px;
+                            padding-right: 40px;  // Extra padding for scrollbar
+                            padding-bottom: 20px;
+                            
+                            // This will be replaced with actual HTML rendering
+                            Text {
+                                text: root.current-content;
+                                color: #000000;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Right sidebar - Search results (collapsible)
+        if root.search-results.length > 0: Rectangle {
+            width: 300px;
+            background: #2b2b2b;
+            
+            VerticalBox {
+                padding: 10px;
+                spacing: 10px;
+                
+                Text {
+                    text: "Search Results (" + root.search-results.length + ")";
+                    color: #ffffff;
+                    font-size: 14px;
+                    font-weight: 700;
+                }
+                
+                ScrollView {
+                    vertical-stretch: 1;
+                    
+                    VerticalBox {
+                        spacing: 5px;
+                        
+                        for result[index] in root.search-results: Rectangle {
+                            height: 60px;
+                            background: result-touch.has-hover ? #3a3a3a : transparent;
+                            border-radius: 4px;
+                            
+                            result-touch := TouchArea {
+                                clicked => {
+                                    root.search-result-clicked(result.file-path, result.line-number);
+                                }
+                                mouse-cursor: pointer;
+                            }
+                            
+                            VerticalBox {
+                                padding: 5px;
+                                spacing: 2px;
+                                
+                                Text {
+                                    text: result.file-name + ":" + result.line-number;
+                                    color: #4fc3f7;
+                                    font-size: 12px;
+                                    font-weight: 700;
+                                }
+                                
+                                Text {
+                                    text: result.line-content;
+                                    color: #cccccc;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

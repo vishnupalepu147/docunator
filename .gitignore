@@ -1,0 +1,51 @@
+# Rust / Cargo
+# Build outputs
+/target/
+/debug/
+/release/
+
+# Lockfile (commit for binaries, ignore for libraries)
+# For now, committing it as this is a binary application
+# Cargo.lock
+
+# rustfmt backup files
+**/*.rs.bk
+
+# Rust doc output
+/doc/
+
+# Coverage and profiling artifacts
+coverage/
+*.profraw
+*.profdata
+
+# Windows/MSVC artifacts
+*.pdb
+*.exe
+*.dll
+
+# Tooling caches
+.sccache/
+
+# Editors / IDEs
+.idea/
+.vscode/
+*.iml
+
+# OS-specific
+.DS_Store
+Thumbs.db
+
+# Common editor swap/backup files
+*~
+*.swp
+*.swo
+
+# Temporary scratch files
+task.md
+
+# Local configuration files
+config.yaml
+*.local.yaml
+
+PROJECT_STATUS.md

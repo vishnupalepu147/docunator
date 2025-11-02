@@ -1,0 +1,73 @@
+[package]
+name = "docunator"
+version = "0.1.0"
+edition = "2024"
+authors = ["Your Name <your.email@example.com>"]
+description = "A cross-platform markdown documentation reader and editor for developers"
+license = "MIT"
+repository = "https://github.com/yourusername/docunator"
+readme = "README.md"
+keywords = ["markdown", "documentation", "editor", "viewer"]
+categories = ["text-editors", "gui"]
+
+[dependencies]
+# UI Framework
+slint = "1.8"
+
+# Markdown parsing and rendering
+pulldown-cmark = { version = "0.12", features = ["simd"] }
+comrak = "0.28"
+
+# Syntax highlighting for edit mode
+syntect = "5.2"
+
+# File system operations
+walkdir = "2.5"
+notify = "6.1"
+
+# Search functionality
+regex = "1.11"
+aho-corasick = "1.1"
+
+# Error handling
+anyhow = "1.0"
+thiserror = "1.0"
+
+# Serialization for config
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Git integration (optional)
+git2 = { version = "0.19", optional = true }
+
+# Cross-platform paths
+path-clean = "1.0"
+
+# Native file dialogs
+rfd = "0.15"
+
+[build-dependencies]
+slint-build = "1.8"
+
+[dev-dependencies]
+tempfile = "3.13"
+pretty_assertions = "1.4"
+
+[features]
+default = ["git-integration"]
+git-integration = ["dep:git2"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[[bin]]
+name = "docunator"
+path = "src/main.rs"

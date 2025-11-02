@@ -1,0 +1,39 @@
+# This file configures 'clippy', Rust's linter.
+# The CI command `cargo clippy -- -D warnings -D clippy::pedantic`
+# enables all warnings and pedantic lints as errors.
+#
+# This file lists the lints we explicitly 'allow' (disable)
+# from that very strict set.
+
+[lints]
+
+# 'pedantic' lints we've agreed to allow:
+
+# Allow implicit returns (e.g., `x + 1` instead of `return x + 1;`)
+# This is highly idiomatic Rust.
+clippy::implicit_return = "allow"
+
+# Allows structs/enums that are small in bytes. Pedantic suggests boxing.
+clippy::large_enum_variant = "allow"
+
+# Allows modules with names that partially match parent module names.
+clippy::module_name_repetitions = "allow"
+
+# Allows `if/else` with a single `if`. Pedantic wants `if` only.
+clippy::single_match_else = "allow"
+
+# 'restriction' lints (often part of pedantic) we allow:
+
+# Allow indexing (`my_vec[0]`). Pedantic prefers `.get()`.
+# This is fine in code where logic guarantees bounds, and avoids
+# unnecessary `.unwrap()` or error handling.
+clippy::indexing_slicing = "allow"
+
+# Allow integer/float arithmetic that *could* panic/wrap.
+# This is often too noisy for performance-sensitive code.
+clippy::arithmetic_side_effects = "allow"
+
+# Allow non-obvious casts (e.g., `u64` as `usize`).
+clippy::cast_possible_truncation = "allow"
+clippy::cast_possible_wrap = "allow"
+clippy::cast_sign_loss = "allow"
